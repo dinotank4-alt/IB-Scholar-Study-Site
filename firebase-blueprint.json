@@ -1,0 +1,417 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Private IBDP student account profile storing onboarding choices, grade level, exam session, target score, and selected HL/SL courses.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address (PII, strictly owner-only).",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "gradeLevel": {
+          "type": "string",
+          "description": "Current IBDP year or preparatory grade.",
+          "enum": ["DP1 (Year 1)", "DP2 (Year 2)", "Pre-IB / MYP 5"]
+        },
+        "examSession": {
+          "type": "string",
+          "description": "Target IB external examination session.",
+          "enum": ["May 2026", "Nov 2026", "May 2027", "Nov 2027", "May 2028"]
+        },
+        "targetScore": {
+          "type": "integer",
+          "description": "Student target Diploma total score between 24 and 45."
+        },
+        "selectedCourseIds": {
+          "type": "array",
+          "description": "Bounded list of selected IBDP course IDs (1 to 11, supporting multiple courses per group)."
+        },
+        "hlCourseIds": {
+          "type": "array",
+          "description": "Bounded list of Higher Level course IDs (0 to 11)."
+        },
+        "onboardingComplete": {
+          "type": "boolean",
+          "description": "Whether the student has completed initial course and grade setup."
+        },
+        "customization": {
+          "type": "object",
+          "description": "Optional profile identity and webpage appearance/layout customization (avatar icon/color, banner theme, scholar tag, study motto, workspace title, accent theme, canvas theme, background pattern, font style, surface style, text scale, and dashboard widget visibility booleans)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "gradeLevel",
+        "examSession",
+        "targetScore",
+        "selectedCourseIds",
+        "hlCourseIds",
+        "onboardingComplete",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudyProgress": {
+      "title": "StudyProgress",
+      "description": "Private IBDP study progress state for nested lessons, DP Core milestones, flashcards, practice exam answers, and 45-point planner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching parent user document.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "completedLessons": {
+          "type": "object",
+          "description": "Bounded map (up to 1000 entries) of nested lesson IDs to completion booleans."
+        },
+        "eeMilestones": {
+          "type": "object",
+          "description": "Map of Extended Essay milestone IDs to completion booleans."
+        },
+        "casOutcomes": {
+          "type": "object",
+          "description": "Map of CAS Learning Outcome IDs to completion booleans."
+        },
+        "cardConfidence": {
+          "type": "object",
+          "description": "Map of flashcard IDs to confidence ratings."
+        },
+        "quizAnswers": {
+          "type": "object",
+          "description": "Map of Paper 1 practice question IDs to selected option indices."
+        },
+        "plannedSubjects": {
+          "type": "array",
+          "description": "6 planned IBDP subjects for the 45-Point Diploma Score Planner."
+        },
+        "tokGrade": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "E"]
+        },
+        "eeGrade": {
+          "type": "string",
+          "enum": ["A", "B", "C", "D", "E"]
+        },
+        "casComplete": {
+          "type": "boolean"
+        },
+        "gamification": {
+          "type": "object",
+          "description": "Optional bounded IB Scholar gamification state tracking XP, daily streaks, daily XP goal (100/250/500), today counters, combos, unlocked badges (max 20), study calendar days (max 30), and daily claimed quests (max 10)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial progress document creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest progress update."
+        }
+      },
+      "required": [
+        "uid",
+        "completedLessons",
+        "eeMilestones",
+        "casOutcomes",
+        "cardConfidence",
+        "quizAnswers",
+        "plannedSubjects",
+        "tokGrade",
+        "eeGrade",
+        "casComplete",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomStudySet": {
+      "title": "CustomStudySet",
+      "description": "Private AI-generated custom study pack created from student-uploaded notes, PDFs, or images containing Term-Definition flashcards, quiz questions, fill-in-the-blank items, True/False statements, and summary points.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID matching parent user document.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "sourceLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "summaryPoints": {
+          "type": "array",
+          "description": "Bounded list of concise revision summary notes (max 10)."
+        },
+        "flashcards": {
+          "type": "array",
+          "description": "Bounded list of Term -> Definition flashcards (max 20)."
+        },
+        "quizQuestions": {
+          "type": "array",
+          "description": "Bounded list of multiple-choice quiz questions (max 12)."
+        },
+        "fillBlanks": {
+          "type": "array",
+          "description": "Bounded list of fill-in-the-blank cloze items (max 12)."
+        },
+        "trueFalseItems": {
+          "type": "array",
+          "description": "Bounded list of True/False statements (max 12)."
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "title",
+        "subject",
+        "sourceLabel",
+        "summaryPoints",
+        "flashcards",
+        "quizQuestions",
+        "fillBlanks",
+        "trueFalseItems",
+        "createdAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicScholarProfile": {
+      "title": "PublicScholarProfile",
+      "description": "PII-free public IB scholar card used for Friend Code lookup, classmate discovery, and friend progress comparison (contains no email or private data).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "friendCode": {
+          "type": "string",
+          "description": "Shareable uppercase friend code (e.g., IB-7K4M92).",
+          "minLength": 9,
+          "maxLength": 9,
+          "pattern": "^IB-[A-Z0-9]{6}$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "gradeLevel": {
+          "type": "string",
+          "enum": ["DP1 (Year 1)", "DP2 (Year 2)", "Pre-IB / MYP 5"]
+        },
+        "examSession": {
+          "type": "string",
+          "enum": ["May 2026", "Nov 2026", "May 2027", "Nov 2027", "May 2028"]
+        },
+        "scholarTag": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "studyMotto": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "avatarIcon": {
+          "type": "string",
+          "enum": ["initials", "star", "book", "flask", "globe", "sprout", "moon", "crown", "compass", "palette", "rocket", "crystal"]
+        },
+        "avatarColor": {
+          "type": "string",
+          "enum": ["indigo", "rose", "emerald", "sky", "amber", "violet", "teal", "slate"]
+        },
+        "bannerTheme": {
+          "type": "string",
+          "enum": ["aurora", "matcha", "sakura", "ocean", "amber", "lavender", "midnight", "pixel-sky"]
+        },
+        "selectedCourseIds": {
+          "type": "array",
+          "description": "Bounded list of 1 to 11 IB course IDs."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Total study XP (0 to 1,000,000)."
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Current daily study streak (0 to 3650)."
+        },
+        "completedLessonsCount": {
+          "type": "integer",
+          "description": "Total completed micro-lessons (0 to 1000)."
+        },
+        "discoverable": {
+          "type": "boolean",
+          "description": "Whether classmates can find this scholar in the Friends directory."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "friendCode",
+        "displayName",
+        "gradeLevel",
+        "examSession",
+        "scholarTag",
+        "studyMotto",
+        "avatarIcon",
+        "avatarColor",
+        "bannerTheme",
+        "selectedCourseIds",
+        "xp",
+        "streakDays",
+        "completedLessonsCount",
+        "discoverable",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Pairwise IB study friendship and cheer connection keyed by canonical sorted UID pair.",
+      "type": "object",
+      "properties": {
+        "participants": {
+          "type": "array",
+          "description": "Sorted 2-element list of participant Firebase UIDs."
+        },
+        "requesterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined"]
+        },
+        "cheerCount": {
+          "type": "integer",
+          "description": "Total study cheers exchanged between accepted friends."
+        },
+        "lastCheerBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lastCheerNote": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "participants",
+        "requesterUid",
+        "recipientUid",
+        "status",
+        "cheerCount",
+        "lastCheerBy",
+        "lastCheerNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Strictly owner-private student profile and onboarding configuration (contains PII)."
+    },
+    "/users/{userId}/progress/{progressId}": {
+      "schema": { "$ref": "#/entities/StudyProgress" },
+      "description": "Strictly owner-private student study progress subcollection gated by parent StudentProfile existence."
+    },
+    "/users/{userId}/customSets/{setId}": {
+      "schema": { "$ref": "#/entities/CustomStudySet" },
+      "description": "Strictly owner-private custom study packs generated from student-uploaded content, gated by parent StudentProfile existence."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicScholarProfile" },
+      "description": "PII-free public IB scholar directory cards for Friends lookup and study comparison."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Participant-only friendship requests, accepted friends, and study cheers."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Diploma Atlas — IBDP Study Guide",
+  "description": "Comprehensive interactive study guide for the International Baccalaureate Diploma Programme covering Subject Groups 1–6, TOK, Extended Essay, CAS, Command Terms, active recall flashcards, practice exams, and a 45-point Diploma Score Planner.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

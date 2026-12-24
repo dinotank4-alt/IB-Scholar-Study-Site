@@ -1,0 +1,723 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Shared Hardened Primitives ──
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // ── Pillar 2: StudentProfile Validation Blueprint ──
+    function isValidGradeLevel(val) {
+      return val is string && val in ['DP1 (Year 1)', 'DP2 (Year 2)', 'Pre-IB / MYP 5'];
+    }
+
+    function isValidExamSession(val) {
+      return val is string && val in ['May 2026', 'Nov 2026', 'May 2027', 'Nov 2027', 'May 2028'];
+    }
+
+    function isValidCourseList(listVal, minLen, maxLen) {
+      return listVal is list
+        && listVal.size() >= minLen
+        && listVal.size() <= maxLen
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= 24));
+    }
+
+    function isValidCustomization(c) {
+      return c is map
+        && c.keys().hasAll([
+          'avatarIcon',
+          'avatarColor',
+          'bannerTheme',
+          'scholarTag',
+          'studyMotto',
+          'workspaceTitle',
+          'accentTheme',
+          'canvasTheme',
+          'backgroundPattern',
+          'fontStyle',
+          'surfaceStyle',
+          'textScale',
+          'compactSidebar',
+          'showProgressStrip',
+          'showStudyTools',
+          'showUploadBanner',
+          'showUpNext',
+          'showDailyQuests'
+        ])
+        && c.keys().hasOnly([
+          'avatarIcon',
+          'avatarColor',
+          'bannerTheme',
+          'scholarTag',
+          'studyMotto',
+          'workspaceTitle',
+          'accentTheme',
+          'canvasTheme',
+          'backgroundPattern',
+          'fontStyle',
+          'surfaceStyle',
+          'textScale',
+          'compactSidebar',
+          'showProgressStrip',
+          'showStudyTools',
+          'showUploadBanner',
+          'showUpNext',
+          'showDailyQuests'
+        ])
+        && c.avatarIcon is string && c.avatarIcon in [
+          'initials', 'star', 'book', 'flask', 'globe', 'sprout',
+          'moon', 'crown', 'compass', 'palette', 'rocket', 'crystal'
+        ]
+        && c.avatarColor is string && c.avatarColor in [
+          'indigo', 'rose', 'emerald', 'sky', 'amber', 'violet', 'teal', 'slate'
+        ]
+        && c.bannerTheme is string && c.bannerTheme in [
+          'aurora', 'matcha', 'sakura', 'ocean', 'amber', 'lavender', 'midnight', 'pixel-sky'
+        ]
+        && c.scholarTag is string && c.scholarTag.size() <= 40
+        && c.studyMotto is string && c.studyMotto.size() <= 120
+        && c.workspaceTitle is string && c.workspaceTitle.size() <= 32
+        && c.accentTheme is string && c.accentTheme in [
+          'indigo', 'rose', 'emerald', 'sky', 'amber', 'violet', 'teal', 'slate'
+        ]
+        && c.canvasTheme is string && c.canvasTheme in [
+          'cloud', 'warm-paper', 'soft-sage', 'blush-cream', 'lavender-mist', 'pure-white'
+        ]
+        && c.backgroundPattern is string && c.backgroundPattern in [
+          'none', 'dots', 'grid', 'pixel-grid'
+        ]
+        && c.fontStyle is string && c.fontStyle in ['modern', 'editorial', 'pixel']
+        && c.surfaceStyle is string && c.surfaceStyle in ['rounded', 'crisp', 'pixel']
+        && c.textScale is string && c.textScale in ['compact', 'standard', 'comfortable']
+        && c.compactSidebar is bool
+        && c.showProgressStrip is bool
+        && c.showStudyTools is bool
+        && c.showUploadBanner is bool
+        && c.showUpNext is bool
+        && c.showDailyQuests is bool;
+    }
+
+    function isValidStudentProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'gradeLevel',
+          'examSession',
+          'targetScore',
+          'selectedCourseIds',
+          'hlCourseIds',
+          'onboardingComplete',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'gradeLevel',
+          'examSession',
+          'targetScore',
+          'selectedCourseIds',
+          'hlCourseIds',
+          'onboardingComplete',
+          'customization',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && isValidGradeLevel(data.gradeLevel)
+        && isValidExamSession(data.examSession)
+        && data.targetScore is int
+        && data.targetScore >= 24
+        && data.targetScore <= 45
+        && isValidCourseList(data.selectedCourseIds, 1, 11)
+        && isValidCourseList(data.hlCourseIds, 0, 11)
+        && data.onboardingComplete is bool
+        && (!('customization' in data) || isValidCustomization(data.customization))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ── Pillar 2: StudyProgress Validation Blueprint ──
+    function isValidCoreGrade(val) {
+      return val is string && val in ['A', 'B', 'C', 'D', 'E'];
+    }
+
+    function isValidGamification(g) {
+      return g is map
+        && g.keys().hasAll([
+          'xp',
+          'streakDays',
+          'longestStreak',
+          'lastStudyDate',
+          'dailyXpGoal',
+          'todayXp',
+          'todayDate',
+          'lessonsToday',
+          'questionsCorrectToday',
+          'perfectQuizzes',
+          'bestCombo',
+          'unlockedBadges',
+          'studyDays',
+          'claimedQuests'
+        ])
+        && g.keys().hasOnly([
+          'xp',
+          'streakDays',
+          'longestStreak',
+          'lastStudyDate',
+          'dailyXpGoal',
+          'todayXp',
+          'todayDate',
+          'lessonsToday',
+          'questionsCorrectToday',
+          'perfectQuizzes',
+          'bestCombo',
+          'unlockedBadges',
+          'studyDays',
+          'claimedQuests'
+        ])
+        && g.xp is int && g.xp >= 0 && g.xp <= 1000000
+        && g.streakDays is int && g.streakDays >= 0 && g.streakDays <= 3650
+        && g.longestStreak is int && g.longestStreak >= 0 && g.longestStreak <= 3650
+        && g.lastStudyDate is string && g.lastStudyDate.size() <= 10
+        && g.dailyXpGoal is int && g.dailyXpGoal in [100, 250, 500]
+        && g.todayXp is int && g.todayXp >= 0 && g.todayXp <= 50000
+        && g.todayDate is string && g.todayDate.size() <= 10
+        && g.lessonsToday is int && g.lessonsToday >= 0 && g.lessonsToday <= 500
+        && g.questionsCorrectToday is int && g.questionsCorrectToday >= 0 && g.questionsCorrectToday <= 5000
+        && g.perfectQuizzes is int && g.perfectQuizzes >= 0 && g.perfectQuizzes <= 10000
+        && g.bestCombo is int && g.bestCombo >= 0 && g.bestCombo <= 1000
+        && g.unlockedBadges is list && g.unlockedBadges.size() <= 20
+        && g.studyDays is list && g.studyDays.size() <= 30
+        && g.claimedQuests is list && g.claimedQuests.size() <= 10;
+    }
+
+    function isValidStudyProgress(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'completedLessons',
+          'eeMilestones',
+          'casOutcomes',
+          'cardConfidence',
+          'quizAnswers',
+          'plannedSubjects',
+          'tokGrade',
+          'eeGrade',
+          'casComplete',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'completedLessons',
+          'eeMilestones',
+          'casOutcomes',
+          'cardConfidence',
+          'quizAnswers',
+          'plannedSubjects',
+          'tokGrade',
+          'eeGrade',
+          'casComplete',
+          'gamification',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.completedLessons is map
+        && data.completedLessons.size() <= 1000
+        && data.eeMilestones is map
+        && data.eeMilestones.size() <= 20
+        && data.casOutcomes is map
+        && data.casOutcomes.size() <= 20
+        && data.cardConfidence is map
+        && data.cardConfidence.size() <= 100
+        && data.quizAnswers is map
+        && data.quizAnswers.size() <= 100
+        && data.plannedSubjects is list
+        && data.plannedSubjects.size() == 6
+        && data.plannedSubjects[0] is map
+        && isValidCoreGrade(data.tokGrade)
+        && isValidCoreGrade(data.eeGrade)
+        && data.casComplete is bool
+        && (!('gamification' in data) || isValidGamification(data.gamification))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ── Pillar 2: CustomStudySet Validation Blueprint ──
+    function isValidCustomStudySet(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'title',
+          'subject',
+          'sourceLabel',
+          'summaryPoints',
+          'flashcards',
+          'quizQuestions',
+          'fillBlanks',
+          'trueFalseItems',
+          'createdAtIso',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'title',
+          'subject',
+          'sourceLabel',
+          'summaryPoints',
+          'flashcards',
+          'quizQuestions',
+          'fillBlanks',
+          'trueFalseItems',
+          'createdAtIso',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 80
+        && data.subject is string
+        && data.subject.size() >= 1
+        && data.subject.size() <= 50
+        && data.sourceLabel is string
+        && data.sourceLabel.size() >= 1
+        && data.sourceLabel.size() <= 80
+        && data.summaryPoints is list
+        && data.summaryPoints.size() <= 10
+        && data.flashcards is list
+        && data.flashcards.size() <= 20
+        && data.quizQuestions is list
+        && data.quizQuestions.size() <= 12
+        && data.fillBlanks is list
+        && data.fillBlanks.size() <= 12
+        && data.trueFalseItems is list
+        && data.trueFalseItems.size() <= 12
+        && data.createdAtIso is string
+        && data.createdAtIso.size() >= 1
+        && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ── Pillar 2: PublicScholarProfile Validation Blueprint (Zero PII) ──
+    function isValidPublicProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'friendCode',
+          'displayName',
+          'gradeLevel',
+          'examSession',
+          'scholarTag',
+          'studyMotto',
+          'avatarIcon',
+          'avatarColor',
+          'bannerTheme',
+          'selectedCourseIds',
+          'xp',
+          'streakDays',
+          'completedLessonsCount',
+          'discoverable',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'friendCode',
+          'displayName',
+          'gradeLevel',
+          'examSession',
+          'scholarTag',
+          'studyMotto',
+          'avatarIcon',
+          'avatarColor',
+          'bannerTheme',
+          'selectedCourseIds',
+          'xp',
+          'streakDays',
+          'completedLessonsCount',
+          'discoverable',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.friendCode is string
+        && data.friendCode.size() == 9
+        && data.friendCode.matches('^IB-[A-Z0-9]{6}$')
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && isValidGradeLevel(data.gradeLevel)
+        && isValidExamSession(data.examSession)
+        && data.scholarTag is string
+        && data.scholarTag.size() <= 40
+        && data.studyMotto is string
+        && data.studyMotto.size() <= 120
+        && data.avatarIcon is string
+        && data.avatarIcon in [
+          'initials', 'star', 'book', 'flask', 'globe', 'sprout',
+          'moon', 'crown', 'compass', 'palette', 'rocket', 'crystal'
+        ]
+        && data.avatarColor is string
+        && data.avatarColor in [
+          'indigo', 'rose', 'emerald', 'sky', 'amber', 'violet', 'teal', 'slate'
+        ]
+        && data.bannerTheme is string
+        && data.bannerTheme in [
+          'aurora', 'matcha', 'sakura', 'ocean', 'amber', 'lavender', 'midnight', 'pixel-sky'
+        ]
+        && isValidCourseList(data.selectedCourseIds, 1, 11)
+        && data.xp is int && data.xp >= 0 && data.xp <= 1000000
+        && data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650
+        && data.completedLessonsCount is int && data.completedLessonsCount >= 0 && data.completedLessonsCount <= 1000
+        && data.discoverable is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ── Pillar 2: Friendship Validation Blueprint ──
+    function isValidFriendship(data, friendshipId) {
+      return data.keys().hasAll([
+          'participants',
+          'requesterUid',
+          'recipientUid',
+          'status',
+          'cheerCount',
+          'lastCheerBy',
+          'lastCheerNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'participants',
+          'requesterUid',
+          'recipientUid',
+          'status',
+          'cheerCount',
+          'lastCheerBy',
+          'lastCheerNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.participants is list
+        && data.participants.size() == 2
+        && isValidId(data.participants[0])
+        && isValidId(data.participants[1])
+        && data.participants[0] < data.participants[1]
+        && friendshipId == (data.participants[0] + '_' + data.participants[1])
+        && isValidId(data.requesterUid)
+        && isValidId(data.recipientUid)
+        && data.requesterUid != data.recipientUid
+        && data.requesterUid in data.participants
+        && data.recipientUid in data.participants
+        && data.status is string
+        && data.status in ['pending', 'accepted', 'declined']
+        && data.cheerCount is int
+        && data.cheerCount >= 0
+        && data.cheerCount <= 100000
+        && data.lastCheerBy is string
+        && data.lastCheerBy.size() <= 128
+        && data.lastCheerNote is string
+        && data.lastCheerNote.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ── Collection 1: /users/{userId} (PII strictly owner-only, no list) ──
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidStudentProfile(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidStudentProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update student onboarding profile, selected courses, & optional customization
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'gradeLevel',
+            'examSession',
+            'targetScore',
+            'selectedCourseIds',
+            'hlCourseIds',
+            'onboardingComplete',
+            'customization',
+            'updatedAt'
+          ])
+          ||
+          // Action 2: Update profile & webpage customization only
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'customization',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // ── Collection 2: /users/{userId}/progress/{progressId} (Master Gate) ──
+      match /progress/{progressId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && progressId == 'study'
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow list: if false;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && progressId == 'study'
+          && isValidStudyProgress(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            exists(/databases/$(database)/documents/users/$(userId))
+            || existsAfter(/databases/$(database)/documents/users/$(userId))
+          );
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && progressId == 'study'
+          && isValidStudyProgress(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            // Action 1: Sync study progress, gamification & score planner state
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'completedLessons',
+              'eeMilestones',
+              'casOutcomes',
+              'cardConfidence',
+              'quizAnswers',
+              'plannedSubjects',
+              'tokGrade',
+              'eeGrade',
+              'casComplete',
+              'gamification',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && progressId == 'study'
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+
+      // ── Collection 3: /users/{userId}/customSets/{setId} (Master Gate) ──
+      match /customSets/{setId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(setId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow list: if isOwner(userId)
+          && isValidId(userId)
+          && existing().uid == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(setId)
+          && isValidCustomStudySet(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(setId)
+          && isValidCustomStudySet(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            // Action 1: Update custom study set contents
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'subject',
+              'summaryPoints',
+              'flashcards',
+              'quizQuestions',
+              'fillBlanks',
+              'trueFalseItems',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(setId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+
+    // ── Collection 4: /publicProfiles/{userId} (PII-Free Public Scholar Cards) ──
+    match /publicProfiles/{userId} {
+      allow get: if isSignedIn()
+        && isValidId(userId)
+        && (isOwner(userId) || existing().discoverable == true);
+
+      allow list: if isSignedIn() && existing().discoverable == true;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(userId));
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().friendCode == existing().friendCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Owner updates public scholar card fields
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'gradeLevel',
+            'examSession',
+            'scholarTag',
+            'studyMotto',
+            'avatarIcon',
+            'avatarColor',
+            'bannerTheme',
+            'selectedCourseIds',
+            'xp',
+            'streakDays',
+            'completedLessonsCount',
+            'discoverable',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+    }
+
+    // ── Collection 5: /friendships/{friendshipId} (Participant-Only Requests & Cheers) ──
+    match /friendships/{friendshipId} {
+      allow get: if isSignedIn()
+        && isValidId(friendshipId)
+        && request.auth.uid in existing().participants;
+
+      allow list: if isSignedIn() && request.auth.uid in existing().participants;
+
+      allow create: if isVerifiedUser()
+        && isValidId(friendshipId)
+        && isValidFriendship(incoming(), friendshipId)
+        && incoming().requesterUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().cheerCount == 0
+        && incoming().lastCheerBy == ''
+        && incoming().lastCheerNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/publicProfiles/$(incoming().requesterUid))
+        && exists(/databases/$(database)/documents/publicProfiles/$(incoming().recipientUid));
+
+      allow update: if isVerifiedUser()
+        && isValidId(friendshipId)
+        && isValidFriendship(incoming(), friendshipId)
+        && request.auth.uid in existing().participants
+        && incoming().participants == existing().participants
+        && incoming().requesterUid == existing().requesterUid
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Recipient accepts or declines a pending friend request (terminal on decline)
+          (
+            existing().status == 'pending'
+            && request.auth.uid == existing().recipientUid
+            && incoming().status in ['accepted', 'declined']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Action 2: Accepted friends send a Study Cheer (+1)
+          (
+            existing().status == 'accepted'
+            && incoming().status == 'accepted'
+            && incoming().cheerCount == existing().cheerCount + 1
+            && incoming().lastCheerBy == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'cheerCount',
+              'lastCheerBy',
+              'lastCheerNote',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(friendshipId)
+        && request.auth.uid in existing().participants;
+    }
+  }
+}
